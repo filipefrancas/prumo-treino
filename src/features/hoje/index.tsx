@@ -8,6 +8,7 @@ import {
   duracaoDoLift,
   ehPrincipal,
   fichaPorLetra,
+  fichasAtivas,
   seriesFeitas,
   seriesPlanejadas,
   sessaoAberta,
@@ -37,6 +38,7 @@ import {
   Ring,
   Row,
   Screen,
+  Segmented,
   Section,
   WeekStrip,
   toast,
@@ -176,9 +178,13 @@ interface MuscCardProps {
   feito: boolean;
   aberta: Lift | undefined;
   agora: number;
+  /** Letra da ficha que o plano sugere para o dia (a escolhida pode ser outra). */
+  sugerida: string;
+  /** Trocar a ficha de hoje; ausente quando não dá para trocar (dia feito, outro dia, sessão em andamento). */
+  onEscolher?: (letra: string) => void;
 }
 
-function MuscCard({ state, ficha, data, ehHoje, futuro, feito, aberta, agora }: MuscCardProps) {
+function MuscCard({ state, ficha, data, ehHoje, futuro, feito, aberta, agora, sugerida, onEscolher }: MuscCardProps) {
   const principais = ficha.exercicios.filter(ehPrincipal);
   const series = totalSeriesDeTrabalho(ficha);
   const estimado = minutosEstimados(ficha, state.settings.descansoPadrao);
@@ -224,6 +230,17 @@ function MuscCard({ state, ficha, data, ehHoje, futuro, feito, aberta, agora }: 
           </p>
         </div>
       </div>
+      {onEscolher ? (
+        <div class="hj-troca">
+          <span class="hj-troca-l">{ficha.id === sugerida ? 'Sugerida para hoje. Quer outra?' : `Você trocou: a sugerida era a ${sugerida}.`}</span>
+          <Segmented
+            label="Ficha de hoje"
+            value={ficha.id}
+            onChange={onEscolher}
+            options={fichasAtivas(state.settings).map((f) => ({ v: f.id, l: `${f.id} · ${f.nome}` }))}
+          />
+        </div>
+      ) : null}
       {principais.length > 0 ? (
         <ul class="hj-thumbs">
           {principais.slice(0, 3).map((ex) => (
@@ -355,6 +372,8 @@ export function HojeScreen() {
   const dia = hoje();
   const [escolhido, setEscolhido] = useState<ISODate>(dia);
   const [pesoAberto, setPesoAberto] = useState(false);
+  /** Ficha que ele escolheu fazer hoje no lugar da sugerida (vale até fechar o app ou começar o treino). */
+  const [fichaDoDia, setFichaDoDia] = useState<string | null>(null);
 
   const semana = agendaDaSemana(state, dia);
   const sel = semana.some((d) => d.data === escolhido) ? escolhido : dia;
@@ -475,10 +494,23 @@ export function HojeScreen() {
             );
           }
           if (item.tipo === 'musc' && item.ficha) {
-            const ficha = muscPendenteHoje && fichaAberta ? fichaAberta : item.ficha;
+            const podeTrocar = muscPendenteHoje && !aberta;
+            const trocada = podeTrocar && fichaDoDia ? fichaPorLetra(state.settings, fichaDoDia) : undefined;
+            const ficha = muscPendenteHoje && fichaAberta ? fichaAberta : (trocada ?? item.ficha);
             return (
-              <Fragment key={`musc-${ficha.id}`}>
-                <MuscCard state={state} ficha={ficha} data={sel} ehHoje={ehHoje} futuro={sel > dia} feito={item.feito} aberta={aberta} agora={agora} />
+              <Fragment key="musc">
+                <MuscCard
+                  state={state}
+                  ficha={ficha}
+                  data={sel}
+                  ehHoje={ehHoje}
+                  futuro={sel > dia}
+                  feito={item.feito}
+                  aberta={aberta}
+                  agora={agora}
+                  sugerida={item.ficha.id}
+                  onEscolher={podeTrocar ? setFichaDoDia : undefined}
+                />
                 <PorQue texto={ficha.porque} area="musc" />
               </Fragment>
             );
@@ -493,6 +525,25 @@ export function HojeScreen() {
           }
           return null;
         })}
+        {ehHoje && !temMusc && !aberta ? (
+          <Card area="musc" eyebrow="Musculação" action={<Pill>opcional</Pill>}>
+            <p class="hj-sub">Hoje não tem musculação no plano. Se quiser treinar mesmo assim, escolha a ficha:</p>
+            <div class="hj-extra">
+              {fichasAtivas(state.settings).map((f) => (
+                <Button
+                  key={f.id}
+                  icon="play"
+                  onClick={() => {
+                    destravarAudio({ voz: false });
+                    go(`/musculacao/sessao?ficha=${encodeURIComponent(f.id)}`);
+                  }}
+                >
+                  {f.id} · {f.nome}
+                </Button>
+              ))}
+            </div>
+          </Card>
+        ) : null}
       </Section>
 
       {semanaPlano ? (

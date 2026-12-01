@@ -16,6 +16,12 @@
 /* ações do cartão: dividem a largura; uma só ocupa tudo */
 .hj-acoes{display:flex;gap:10px;margin-top:16px;min-width:0}
 .hj-acoes>*{flex:1 1 0;min-width:0}
+/* trocar a ficha do dia */
+.hj-troca{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.hj-troca-l{font-size:var(--fs-sm);color:var(--muted)}
+.hj-troca .ui-seg{grid-auto-flow:row}
+.hj-troca .ui-seg button{min-height:44px;text-align:left;padding-inline:12px}
+.hj-extra{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .hj-ver-ficha{display:block;width:max-content;margin:12px auto 0}
 
 /* musculação: letra grande da ficha */
